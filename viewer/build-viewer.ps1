@@ -34,7 +34,8 @@ if (-not (Test-Path -LiteralPath $priPath)) { throw "ScreenStay.Viewer.pri not f
 if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Copy-Item -Path (Join-Path $bin '*') -Destination $OutDir -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $root 'assets\icon-monitor.ico') -Destination (Join-Path $OutDir 'app.ico') -Force
+Copy-Item -LiteralPath (Join-Path $root 'assets\app-icon.ico') -Destination (Join-Path $OutDir 'app.ico') -Force
+Copy-Item -LiteralPath (Join-Path $root 'assets\app-icon-256.png') -Destination (Join-Path $OutDir 'app-icon.png') -Force
 
 Get-ChildItem -LiteralPath $OutDir -Filter '*.pdb' -ErrorAction SilentlyContinue | ForEach-Object {
     Remove-Item -LiteralPath $_.FullName -Force

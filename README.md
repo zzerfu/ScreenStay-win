@@ -11,7 +11,8 @@
   - 没有播放：撤销唤醒请求，恢复 Windows 默认的熄屏 / 睡眠策略。
   - 静音播放同样能识别（音频会话仍为 Active），所以静音看视频也会保持常亮。
   - 播放停止后还会再保持 10 秒，避免切歌 / 缓冲间隙反复切换电源请求。
-- **三态托盘图标（纯显示器）**：红色（已开启，检测到播放）、绿色（已开启，无播放 / 缓冲中）、灰色（未开启）。
+- **定时亮屏**：在主界面「常规」或托盘右键菜单「定时亮屏」中设定时长（15 分钟 / 30 分钟 / 1 小时 / 2 小时）或指定结束时间，倒计时期间保持常亮，到点后自动交还 Windows 电源管理。
+- **三态托盘图标（纯显示器）**：红色（已开启，检测到播放 / 定时亮屏中）、绿色（已开启，无播放 / 缓冲中）、灰色（未开启）。
 - **查看阻止休眠的程序**：用中文列出当前正在阻止屏幕关闭 / 系统睡眠的程序（默认只显示程序名，可一键展开原始详细信息）。页面使用 **WinUI 3**（Fluent Design / Mica），支持深色模式与高 DPI。该数据需要管理员权限，点击按钮后确认 UAC 提示即可查看。
 - **自动切换日间 / 夜间主题**：按自定义时间 / 日出日落 / Windows 夜间模式自动切换 Windows 的浅色 / 深色主题（应用 + 系统，类似 PowerToys Light Switch / Auto Dark Mode），可在主界面「主题」页调整。
 - **关闭 Windows 弹窗提醒**：不想看到启动、开关、自启等气泡通知时，可以在主界面「常规」页关闭，设置会记忆。
@@ -24,11 +25,11 @@
 
 ## 安装与卸载（推荐给普通用户）
 
-- 双击 `dist\ScreenStay-Setup-1.5.2.exe`，按向导安装（默认安装到 `%LOCALAPPDATA%\Programs\ScreenStay`）。
+- 双击 `dist\ScreenStay-Setup-1.5.4.exe`，按向导安装（默认安装到 `%LOCALAPPDATA%\Programs\ScreenStay`）。
 - 安装时可选择：创建桌面快捷方式、开机自动启动、安装完成后启动 ScreenStay。
 - 安装完成后，可在 **设置 → 应用 → 已安装的应用**（或控制面板「程序和功能」）中直接卸载 ScreenStay。
 - 安装目录中包含 `Uninstall.exe`，双击它也可以卸载。
-- 绿色便携版（`ScreenStay-v1.5.3.zip`）解压后直接运行 `ScreenStay.exe` 即可；便携包内同样包含 `Uninstall.exe`，可用来卸载便携版。
+- 绿色便携版（`ScreenStay-v1.5.4.zip`）解压后直接运行 `ScreenStay.exe` 即可；便携包内同样包含 `Uninstall.exe`，可用来卸载便携版。
 - 安装包未签名；如果 Windows SmartScreen 提示，请选择「更多信息 → 仍要运行」。
 
 ## 快速开始
@@ -210,8 +211,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 此脚本使用 Windows .NET Framework 4.x 的 `csc.exe`、WPF 程序集及 PowerShell 的 `Compress-Archive`，从 `installer/Uninstall.cs` 编译卸载程序，从 `installer/Setup.cs` 与 `installer/SetupWindow.xaml` 构建安装器。默认输出：
 
 - `dist/Uninstall.exe`
-- `dist/ScreenStay-Setup-1.5.3.exe`
-- `dist/ScreenStay-v1.5.3.zip`
+- `dist/ScreenStay-Setup-1.5.4.exe`
+- `dist/ScreenStay-v1.5.4.zip`
 
 **只有这一步生成卸载程序、安装包和便携包**；前两步不生成 `Uninstall.exe`。安装包与便携包均包含卸载程序；便携包在安装器编译成功后才生成。此脚本不会自动重建主程序或 Viewer，仅检查现有 `ScreenStay.exe` 和 `viewer-dist/ScreenStay.Viewer.exe` 是否存在，不会确认它们是否最新、完整，因此打包前应重新运行前两步，避免混入旧产物。
 
@@ -219,7 +220,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 
 ## 源码工程文件结构
 
-> 便携 zip 包（`dist\ScreenStay-v1.5.3.zip`）里包含 `ScreenStay.exe`、`Uninstall.exe`、`ScreenStay.Viewer\`（WinUI 3 主界面）、`使用说明.txt`、`README.md`、`CHANGELOG.md`，解压到任意普通文件夹即可运行。
+> 便携 zip 包（`dist\ScreenStay-v1.5.4.zip`）里包含 `ScreenStay.exe`、`Uninstall.exe`、`ScreenStay.Viewer\`（WinUI 3 主界面）、`使用说明.txt`、`README.md`、`CHANGELOG.md`，解压到任意普通文件夹即可运行。
 
 ```
 ScreenStay/
@@ -249,7 +250,7 @@ ScreenStay/
 │  ├─ screenshot-theme.png         WinUI 3 主题页
 │  └─ screenshot-powerrequests.png WinUI 3 阻止休眠的程序页
 ├─ tools/make-icons.ps1   用 System.Drawing 生成图标的脚本
-├─ CHANGELOG.md           更新记录（v1.0.0 → v1.5.3）
+├─ CHANGELOG.md           更新记录（v1.0.0 → v1.5.4）
 └─ README.md
 ```
 

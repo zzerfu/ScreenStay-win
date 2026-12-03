@@ -6,7 +6,7 @@
     WindowStyle="None" AllowsTransparency="True" Background="Transparent"
     WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
     UseLayoutRounding="True" SnapsToDevicePixels="True"
-    FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
+    FontFamily="Microsoft YaHei UI, Segoe UI" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
         <SolidColorBrush x:Key="Accent" Color="#0E9F6E" />
@@ -150,7 +150,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border x:Name="Header" Grid.Row="0" Height="136" CornerRadius="12,12,0,0">
+            <Border x:Name="Header" Grid.Row="0" Height="118" CornerRadius="12,12,0,0">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Color="#10B981" Offset="0" />
@@ -159,12 +159,11 @@
                 </Border.Background>
                 <Grid Margin="28,22,20,20">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="52" Height="52" Background="#22FFFFFF" CornerRadius="12" Margin="0,0,16,0">
-                            <Image x:Name="AppIcon" Width="36" Height="36" Stretch="Uniform" />
-                        </Border>
+                        <Image x:Name="AppIcon" Width="52" Height="52" Margin="0,0,16,0" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="ScreenStay" FontSize="28" FontWeight="Bold" Foreground="White" />
-                            <TextBlock Text="安装程序 v1.5.3" FontSize="13" Foreground="#D1FAE5" Margin="0,2,0,0" />
+                            <TextBlock Text="安装程序 v1.5.4" FontSize="13" Foreground="#D1FAE5" Margin="0,2,0,0" />
                         </StackPanel>
                     </StackPanel>
                     <Button x:Name="CloseButton" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -224,7 +223,7 @@
 
             <Border Grid.Row="2" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="32,16">
                 <Grid>
-                    <TextBlock Text="安装包不会收集个人数据" FontSize="12" Foreground="#9CA3AF"
+                    <TextBlock Text="纯本地运行 · 不收集数据" FontSize="12" Foreground="#9CA3AF"
                                VerticalAlignment="Center" />
                     <StackPanel x:Name="FooterButtons" Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="CancelButton" Content="取消" Style="{StaticResource SecondaryButton}"

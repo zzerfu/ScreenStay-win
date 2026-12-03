@@ -7,112 +7,176 @@
     mc:Ignorable="mc"
     NavigationCacheMode="Required">
 
-    <Page.Resources>
-        <Style x:Key="CardBorder" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="16" />
-        </Style>
-    </Page.Resources>
-
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="28,24" Spacing="16" MaxWidth="880" HorizontalAlignment="Left">
-            <TextBlock Text="主题" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="Wrap"
-                Text="按所选方式自动切换 Windows 的浅色 / 深色主题（应用 + 系统），类似 PowerToys Light Switch。保存后约 10~15 秒内生效。" />
+        <StackPanel Padding="32,20,32,28" Spacing="14" MaxWidth="760" HorizontalAlignment="Stretch">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="主题" Style="{StaticResource TitleTextBlockStyle}" />
+                <Border
+                    x:Name="CurrentThemeBadge"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    CornerRadius="12"
+                    Padding="10,4"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon x:Name="CurrentThemeIcon" Glyph="&#xE706;" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CurrentThemeText" FontSize="12" VerticalAlignment="Center" Text="当前浅色" />
+                    </StackPanel>
+                </Border>
+            </Grid>
 
-            <Border Style="{StaticResource CardBorder}">
-                <StackPanel Spacing="12">
+            <Border Style="{StaticResource SettingsCardBorder}">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        Grid.Column="0"
+                        Glyph="&#xE790;"
+                        FontSize="18"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="自动切换主题" Style="{StaticResource RowTitleStyle}" />
+                        <TextBlock Text="同步切换 Windows 应用与系统深浅色" Style="{StaticResource RowDescriptionStyle}" />
+                    </StackPanel>
                     <ToggleSwitch
                         x:Name="AutoThemeSwitch"
-                        Header="自动切换日间/夜间主题"
-                        OnContent="已开启"
-                        OffContent="已关闭"
+                        Grid.Column="2"
+                        Style="{StaticResource CompactToggleStyle}"
                         Toggled="AutoThemeSwitch_Toggled" />
-                    <TextBlock
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap"
-                        Text="开启后按下面的「切换方式」自动调整 Windows 主题；修改任何设置都会自动保存。" />
-                </StackPanel>
+                </Grid>
             </Border>
 
-            <Border Style="{StaticResource CardBorder}">
-                <StackPanel Spacing="16">
-                    <ComboBox
-                        x:Name="ModeComboBox"
-                        Header="切换方式"
-                        Width="380"
-                        SelectionChanged="ModeComboBox_SelectionChanged">
-                        <ComboBoxItem Content="自定义时间" Tag="fixed" />
-                        <ComboBoxItem Content="日出日落（自动定位）" Tag="sunrise" />
-                        <ComboBoxItem Content="日出日落（手动选择城市）" Tag="city" />
-                        <ComboBoxItem Content="跟随 Windows 夜间模式" Tag="nightlight" />
-                    </ComboBox>
+            <TextBlock Text="切换规则" Style="{StaticResource SectionTitleStyle}" />
 
-                    <StackPanel x:Name="FixedPanel" Spacing="12">
-                        <Grid ColumnSpacing="24">
+            <Border x:Name="ScheduleCard" Style="{StaticResource SettingsGroupBorder}">
+                <StackPanel>
+                    <Grid Padding="18,14" ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="&#xE823;"
+                            FontSize="18"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="切换方式" Style="{StaticResource RowTitleStyle}" />
+                            <TextBlock
+                                x:Name="ModeDescriptionText"
+                                Style="{StaticResource RowDescriptionStyle}"
+                                Text="按设定的日间与夜间时间切换" />
+                        </StackPanel>
+                        <ComboBox
+                            x:Name="ModeComboBox"
+                            Grid.Column="2"
+                            Width="190"
+                            VerticalAlignment="Center"
+                            SelectionChanged="ModeComboBox_SelectionChanged">
+                            <ComboBoxItem Content="自定义时间" Tag="fixed" />
+                            <ComboBoxItem Content="日出日落（定位）" Tag="sunrise" />
+                            <ComboBoxItem Content="日出日落（城市）" Tag="city" />
+                            <ComboBoxItem Content="跟随夜间模式" Tag="nightlight" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="50,0,0,0" />
+
+                    <Grid Padding="18,14">
+                        <StackPanel x:Name="FixedPanel">
+                            <Grid ColumnSpacing="20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TimePicker
+                                    x:Name="DayStartPicker"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Header="日间（浅色）"
+                                    ClockIdentifier="24HourClock"
+                                    TimeChanged="TimePicker_TimeChanged" />
+                                <TimePicker
+                                    x:Name="NightStartPicker"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Header="夜间（深色）"
+                                    ClockIdentifier="24HourClock"
+                                    TimeChanged="TimePicker_TimeChanged" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Grid x:Name="LocationPanel" ColumnSpacing="14" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TimePicker
-                                x:Name="DayStartPicker"
-                                Grid.Column="0"
-                                HorizontalAlignment="Stretch"
-                                Header="日间开始（切换浅色）"
-                                ClockIdentifier="24HourClock"
-                                TimeChanged="TimePicker_TimeChanged" />
-                            <TimePicker
-                                x:Name="NightStartPicker"
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="定位坐标" Style="{StaticResource RowTitleStyle}" />
+                                <TextBlock
+                                    x:Name="LocationStatus"
+                                    Style="{StaticResource RowDescriptionStyle}"
+                                    Text="尚未获取位置" />
+                            </StackPanel>
+                            <Button
+                                x:Name="LocateButton"
                                 Grid.Column="1"
-                                HorizontalAlignment="Stretch"
-                                Header="夜间开始（切换深色）"
-                                ClockIdentifier="24HourClock"
-                                TimeChanged="TimePicker_TimeChanged" />
+                                Content="获取位置"
+                                VerticalAlignment="Center"
+                                Click="LocateButton_Click" />
                         </Grid>
-                    </StackPanel>
 
-                    <StackPanel x:Name="LocationPanel" Spacing="10" Visibility="Collapsed">
-                        <Button
-                            x:Name="LocateButton"
-                            Content="获取当前位置并计算日出日落"
-                            Click="LocateButton_Click" />
-                        <TextBlock
-                            x:Name="LocationStatus"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap"
-                            Text="尚未获取位置。" />
-                    </StackPanel>
+                        <Grid x:Name="CityPanel" ColumnSpacing="14" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="城市" Style="{StaticResource RowTitleStyle}" />
+                                <TextBlock
+                                    x:Name="CityStatus"
+                                    Style="{StaticResource RowDescriptionStyle}"
+                                    Text="选择城市以计算日出日落" />
+                            </StackPanel>
+                            <ComboBox
+                                x:Name="CityComboBox"
+                                Grid.Column="1"
+                                Width="190"
+                                VerticalAlignment="Center"
+                                PlaceholderText="选择城市"
+                                SelectionChanged="CityComboBox_SelectionChanged" />
+                        </Grid>
 
-                    <StackPanel x:Name="CityPanel" Spacing="10" Visibility="Collapsed">
-                        <ComboBox
-                            x:Name="CityComboBox"
-                            Header="选择城市"
-                            Width="380"
-                            SelectionChanged="CityComboBox_SelectionChanged" />
-                        <TextBlock
-                            x:Name="CityStatus"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap"
-                            Text="选择城市后会自动计算当地的日出 / 日落时间。" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="NightLightPanel" Spacing="10" Visibility="Collapsed">
-                        <TextBlock
-                            x:Name="NightLightStatus"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap"
-                            Text="读取 Windows 夜间模式状态中…" />
-                    </StackPanel>
+                        <StackPanel
+                            x:Name="NightLightPanel"
+                            Orientation="Horizontal"
+                            Spacing="10"
+                            Visibility="Collapsed">
+                            <Ellipse
+                                x:Name="NightLightDot"
+                                Width="8"
+                                Height="8"
+                                VerticalAlignment="Center"
+                                Fill="{ThemeResource SystemAccentColor}" />
+                            <TextBlock
+                                x:Name="NightLightStatus"
+                                Style="{StaticResource RowDescriptionStyle}"
+                                VerticalAlignment="Center"
+                                Text="正在读取 Windows 夜间模式…" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -120,20 +184,14 @@
                 x:Name="HintBar"
                 IsOpen="False"
                 IsClosable="True"
-                Severity="Informational"
-                Title="说明" />
+                Severity="Warning"
+                Title="提示" />
 
             <TextBlock
                 x:Name="StatusText"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="Wrap" />
-
-            <TextBlock
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="Wrap"
-                Text="所有修改都会自动保存；开启「自动切换日间/夜间主题」后约 10~15 秒内按新设置生效。" />
+                Style="{StaticResource RowDescriptionStyle}"
+                Margin="2,0,0,0"
+                Text="修改自动保存 · 约 15 秒内生效" />
         </StackPanel>
     </ScrollViewer>
 </Page>

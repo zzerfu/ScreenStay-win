@@ -4,8 +4,10 @@ using System.Globalization;
 using KeepAwake.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
 using Windows.Devices.Geolocation;
+using Windows.UI;
 
 namespace KeepAwake.Viewer
 {
@@ -97,7 +99,6 @@ namespace KeepAwake.Viewer
         private double _latitude;
         private double _longitude;
         private bool _hasLocation;
-        private string _selectedCity = string.Empty;
         private bool _loading;
 
         public ThemePage()
@@ -108,6 +109,7 @@ namespace KeepAwake.Viewer
                 CityComboBox.Items.Add(city);
             }
             this.Loaded += (s, e) => LoadSettings();
+            this.ActualThemeChanged += (s, e) => RefreshCurrentThemeBadge();
         }
 
         private void LoadSettings()
@@ -148,6 +150,7 @@ namespace KeepAwake.Viewer
             }
 
             AutoThemeSwitch.IsOn = auto;
+            ScheduleCard.Opacity = auto ? 1.0 : 0.65;
             SelectMode(mode);
             DayStartPicker.Time = day;
             NightStartPicker.Time = night;
@@ -163,7 +166,6 @@ namespace KeepAwake.Viewer
                 _hasLocation = true;
             }
 
-            _selectedCity = city;
             if (!string.IsNullOrEmpty(city))
             {
                 foreach (CityInfo item in Cities)
@@ -179,12 +181,19 @@ namespace KeepAwake.Viewer
             UpdateModePanels();
             UpdateLocationPreview();
             UpdateCityPreview();
-            NightLightStatus.Text = BuildNightLightStatus();
-            StatusText.Text = "当前 Windows 主题：" + (IsSystemDark() ? "深色" : "浅色") +
-                              "，当前时间：" + DateTime.Now.ToString("HH:mm") + "。";
+            UpdateNightLightPreview();
+            RefreshCurrentThemeBadge();
+            StatusText.Text = "修改自动保存 · 约 15 秒内生效";
             HintBar.IsOpen = false;
 
             _loading = false;
+        }
+
+        private void RefreshCurrentThemeBadge()
+        {
+            bool dark = IsSystemDark();
+            CurrentThemeIcon.Glyph = dark ? "\uE708" : "\uE706";
+            CurrentThemeText.Text = dark ? "当前深色" : "当前浅色";
         }
 
         private static TimeSpan ParseTime(string text, TimeSpan fallback)
@@ -264,28 +273,42 @@ namespace KeepAwake.Viewer
             CityPanel.Visibility = mode == "city" ? Visibility.Visible : Visibility.Collapsed;
             NightLightPanel.Visibility = mode == "nightlight" ? Visibility.Visible : Visibility.Collapsed;
 
-            if (mode == "nightlight")
-            {
-                NightLightStatus.Text = BuildNightLightStatus();
-            }
+            if (mode == "sunrise")
+                ModeDescriptionText.Text = "通过系统定位计算当地日出日落";
+            else if (mode == "city")
+                ModeDescriptionText.Text = "按所选城市经纬度计算日出日落";
+            else if (mode == "nightlight")
+                ModeDescriptionText.Text = "与 Windows 夜间模式同步开关";
+            else
+                ModeDescriptionText.Text = "按设定的日间与夜间时间切换";
+
+            if (mode == "nightlight") UpdateNightLightPreview();
         }
 
-        private static string BuildNightLightStatus()
+        private void UpdateNightLightPreview()
         {
             bool on;
             if (NightLightState.TryIsOn(out on))
             {
-                return "Windows 夜间模式当前：" + (on ? "已开启" : "已关闭") +
-                       "。\n切换将跟随 Windows 夜间模式：开启时使用深色主题，关闭时使用浅色主题。";
+                NightLightDot.Fill = new SolidColorBrush(on
+                    ? Color.FromArgb(255, 16, 185, 129)
+                    : Color.FromArgb(255, 138, 138, 138));
+                NightLightStatus.Text = on
+                    ? "Windows 夜间模式：已开启（深色）"
+                    : "Windows 夜间模式：已关闭（浅色）";
             }
-            return "读取不到 Windows 夜间模式状态（可能未配置或系统版本不支持）。\n切换时会自动回退到「自定义时间」。";
+            else
+            {
+                NightLightDot.Fill = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11));
+                NightLightStatus.Text = "未检测到夜间模式，将回退自定义时间";
+            }
         }
 
         private void UpdateLocationPreview()
         {
             if (!_hasLocation)
             {
-                LocationStatus.Text = "尚未获取位置。点击上方按钮获取当前位置。";
+                LocationStatus.Text = "尚未获取位置";
                 return;
             }
 
@@ -294,12 +317,12 @@ namespace KeepAwake.Viewer
             if (SunCalculator.TryCompute(DateTime.Now, _latitude, _longitude, out sunrise, out sunset))
             {
                 LocationStatus.Text = string.Format(CultureInfo.InvariantCulture,
-                    "当前位置：{0:0.0000}, {1:0.0000}\n今天日出 {2}，日落 {3}。",
+                    "坐标 {0:0.00}, {1:0.00} · 日出 {2} · 日落 {3}",
                     _latitude, _longitude, FormatTime(sunrise), FormatTime(sunset));
             }
             else
             {
-                LocationStatus.Text = "无法计算日出日落（极昼 / 极夜或坐标异常）。";
+                LocationStatus.Text = "坐标异常，无法计算日出日落";
             }
         }
 
@@ -308,7 +331,7 @@ namespace KeepAwake.Viewer
             CityInfo city = CityComboBox.SelectedItem as CityInfo;
             if (city == null)
             {
-                CityStatus.Text = "选择城市后会自动计算当地的日出 / 日落时间。";
+                CityStatus.Text = "选择城市以计算日出日落";
                 return;
             }
 
@@ -317,24 +340,24 @@ namespace KeepAwake.Viewer
             if (SunCalculator.TryCompute(DateTime.Now, city.Latitude, city.Longitude, out sunrise, out sunset))
             {
                 CityStatus.Text = string.Format(CultureInfo.InvariantCulture,
-                    "今天 {0} 日出 {1}，日落 {2}。", city.Name, FormatTime(sunrise), FormatTime(sunset));
+                    "今天日出 {0} · 日落 {1}", FormatTime(sunrise), FormatTime(sunset));
             }
             else
             {
-                CityStatus.Text = "无法计算该城市的日出日落。";
+                CityStatus.Text = "无法计算该城市的日出日落";
             }
         }
 
         private async void LocateButton_Click(object sender, RoutedEventArgs e)
         {
             LocateButton.IsEnabled = false;
-            LocationStatus.Text = "正在请求位置权限…";
+            LocationStatus.Text = "正在获取位置…";
             try
             {
                 GeolocationAccessStatus access = await Geolocator.RequestAccessAsync();
                 if (access != GeolocationAccessStatus.Allowed)
                 {
-                    LocationStatus.Text = "无法获取位置（系统位置服务未开启或权限被拒绝）。\n可以改用「手动选择城市」。";
+                    LocationStatus.Text = "定位权限未开启，请改用城市或开启系统定位";
                     return;
                 }
 
@@ -350,7 +373,7 @@ namespace KeepAwake.Viewer
             }
             catch (Exception ex)
             {
-                LocationStatus.Text = "获取位置失败：" + ex.Message + "\n可以改用「手动选择城市」。";
+                LocationStatus.Text = "定位失败：" + ex.Message;
             }
             finally
             {
@@ -361,26 +384,21 @@ namespace KeepAwake.Viewer
         private void CityComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_loading) return;
-            CityComboBox_SelectionChanged_Update();
-            UpdateCityPreview();
-            SaveSettings(false);
-        }
-
-        private void CityComboBox_SelectionChanged_Update()
-        {
             CityInfo city = CityComboBox.SelectedItem as CityInfo;
             if (city != null)
             {
-                _selectedCity = city.Name;
                 _latitude = city.Latitude;
                 _longitude = city.Longitude;
                 _hasLocation = true;
             }
+            UpdateCityPreview();
+            SaveSettings(false);
         }
 
         private void AutoThemeSwitch_Toggled(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
+            ScheduleCard.Opacity = AutoThemeSwitch.IsOn ? 1.0 : 0.65;
             SaveSettings(true);
         }
 
@@ -394,14 +412,15 @@ namespace KeepAwake.Viewer
         {
             if (_loading) return;
 
+            HintBar.IsOpen = false;
             string mode = GetSelectedMode();
             TimeSpan day = DayStartPicker.Time;
             TimeSpan night = NightStartPicker.Time;
 
             if (mode == "fixed" && day == night)
             {
-                ShowHint(InfoBarSeverity.Warning, "无法保存",
-                    "「日间开始」和「夜间开始」不能是同一个时间，请修改后再保存。");
+                ShowHint(InfoBarSeverity.Warning, "时间冲突",
+                    "日间与夜间时间不能相同，请调整后再保存。");
                 return;
             }
 
@@ -457,36 +476,25 @@ namespace KeepAwake.Viewer
             }
 
             bool auto = AutoThemeSwitch.IsOn;
-            StatusText.Text = "已自动保存（" + DateTime.Now.ToString("HH:mm:ss") + "）" +
-                              (auto
-                                  ? "，当前 Windows 主题：" + (IsSystemDark() ? "深色" : "浅色") + "，约 10~15 秒内生效。"
-                                  : "；开启自动切换后生效。");
+            StatusText.Text = "已保存 · " + DateTime.Now.ToString("HH:mm:ss") +
+                              (auto ? " · 约 15 秒内生效" : " · 自动切换已关闭");
 
             if (auto && (mode == "sunrise" || mode == "city") && !hasLocation)
             {
                 ShowHint(InfoBarSeverity.Warning, "尚未设置位置",
-                    "请点击「获取当前位置并计算日出日落」或手动选择城市，否则将回退到自定义时间。");
+                    mode == "sunrise"
+                        ? "请先获取位置，否则将暂按自定义时间切换。"
+                        : "请先选择城市，否则将暂按自定义时间切换。");
                 return;
             }
 
-            if (fromToggle)
+            if (fromToggle && auto)
             {
-                if (auto)
+                string conflict = DetectThemeConflict();
+                if (conflict != null)
                 {
-                    string conflict = DetectThemeConflict();
-                    if (conflict != null)
-                    {
-                        ShowHint(InfoBarSeverity.Warning, "检测到其他主题切换工具",
-                            "发现 " + conflict + " 正在运行，两者可能互相覆盖主题设置，建议只保留一个。");
-                        return;
-                    }
-                    ShowHint(InfoBarSeverity.Success, "已开启自动切换主题",
-                        "设置已自动保存，约 10~15 秒内按新设置生效。");
-                }
-                else
-                {
-                    ShowHint(InfoBarSeverity.Informational, "已关闭自动切换主题",
-                        "设置已保存，当前主题保持不变。");
+                    ShowHint(InfoBarSeverity.Warning, "检测到主题工具冲突",
+                        conflict + " 正在运行，可能互相覆盖主题，建议只保留一个。");
                 }
             }
         }

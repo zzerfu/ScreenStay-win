@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Win32;
 using Windows.Graphics;
 using Windows.UI.ViewManagement;
@@ -37,6 +40,18 @@ namespace KeepAwake.Viewer
 
             try
             {
+                string pngPath = Path.Combine(AppContext.BaseDirectory, "app-icon.png");
+                if (File.Exists(pngPath))
+                {
+                    TitleBarIcon.Source = new BitmapImage(new Uri(pngPath));
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
                 this.SystemBackdrop = new MicaBackdrop();
             }
             catch
@@ -45,7 +60,16 @@ namespace KeepAwake.Viewer
 
             try
             {
-                this.AppWindow.Resize(new SizeInt32(1120, 780));
+                this.ExtendsContentIntoTitleBar = true;
+                this.SetTitleBar(AppTitleBar);
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                this.AppWindow.Resize(new SizeInt32(920, 660));
             }
             catch
             {
@@ -98,13 +122,14 @@ namespace KeepAwake.Viewer
                 int workWidth = work.Right - work.Left;
                 int workHeight = work.Bottom - work.Top;
 
-                // 以 1150x800 逻辑像素为基准按 DPI 放大；大分辨率屏幕再按工作区比例放大
-                int dpiWidth = (int)Math.Round(1150 * scale);
-                int dpiHeight = (int)Math.Round(800 * scale);
-                int width = Math.Max(dpiWidth, (int)(workWidth * 0.5));
-                int height = Math.Max(dpiHeight, (int)(workHeight * 0.55));
-                width = Math.Max(800, Math.Min(width, (int)(workWidth * 0.9)));
-                height = Math.Max(600, Math.Min(height, (int)(workHeight * 0.9)));
+                // 以 920x660 逻辑像素为基准按 DPI 缩放，同时约束在工作区范围内
+                int dpiWidth = (int)Math.Round(920 * scale);
+                int dpiHeight = (int)Math.Round(660 * scale);
+                int minWidth = (int)Math.Round(760 * scale);
+                int minHeight = (int)Math.Round(560 * scale);
+
+                int width = Math.Max(minWidth, Math.Min(dpiWidth, (int)(workWidth * 0.9)));
+                int height = Math.Max(minHeight, Math.Min(dpiHeight, (int)(workHeight * 0.9)));
 
                 int left = work.Left + (workWidth - width) / 2;
                 int top = work.Top + (workHeight - height) / 2;
@@ -149,6 +174,8 @@ namespace KeepAwake.Viewer
             {
                 AppWindowTitleBar titleBar = this.AppWindow.TitleBar;
                 titleBar.PreferredTheme = IsSystemDark() ? TitleBarTheme.Dark : TitleBarTheme.Light;
+                titleBar.ButtonBackgroundColor = Colors.Transparent;
+                titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
             }
             catch
             {
@@ -183,19 +210,28 @@ namespace KeepAwake.Viewer
 
         private void SelectNavigationItem(string tag)
         {
-            foreach (object item in NavView.MenuItems)
+            if (TrySelectInList(NavView.MenuItems, tag)) return;
+            if (TrySelectInList(NavView.FooterMenuItems, tag)) return;
+
+            if (NavView.MenuItems.Count > 0)
+            {
+                NavView.SelectedItem = NavView.MenuItems[0];
+            }
+        }
+
+        private bool TrySelectInList(IList<object> items, string tag)
+        {
+            if (items == null) return false;
+            foreach (object item in items)
             {
                 NavigationViewItem navItem = item as NavigationViewItem;
                 if (navItem != null && string.Equals(navItem.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
                 {
                     NavView.SelectedItem = navItem;
-                    return;
+                    return true;
                 }
             }
-            if (NavView.MenuItems.Count > 0)
-            {
-                NavView.SelectedItem = NavView.MenuItems[0];
-            }
+            return false;
         }
 
         /// <summary>供页面内部跳转使用（同时更新左侧导航选中项）。</summary>

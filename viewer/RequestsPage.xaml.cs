@@ -16,11 +16,14 @@ namespace KeepAwake.Viewer
 
         private string _rawReport = string.Empty;
         private bool _detailsVisible;
+        private List<string> _displayNames = new List<string>();
+        private List<string> _systemNames = new List<string>();
 
         public RequestsPage()
         {
             this.InitializeComponent();
             ApplyFriendlySummary(string.Empty);
+            this.ActualThemeChanged += (s, e) => RenderAllChips();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -57,17 +60,29 @@ namespace KeepAwake.Viewer
         private void SetReport(string body)
         {
             _rawReport = body ?? string.Empty;
-            ReportBox.Text = "原始输出（powercfg /requests）：\r\n\r\n" + NormalizeLineEndings(_rawReport);
+            ReportBox.Text = NormalizeLineEndings(_rawReport);
             ApplyFriendlySummary(_rawReport);
         }
 
         private void ApplyFriendlySummary(string raw)
         {
-            List<string> displayNames;
-            List<string> systemNames;
-            ParseReport(raw, out displayNames, out systemNames);
-            DisplaySummaryText.Text = FormatNames(displayNames, "屏幕关闭");
-            SystemSummaryText.Text = FormatNames(systemNames, "系统睡眠");
+            ParseReport(raw, out _displayNames, out _systemNames);
+            RenderAllChips();
+        }
+
+        private void RenderAllChips()
+        {
+            RenderSection(_displayNames, DisplayChipsPanel, DisplayEmptyText, DisplayCountText);
+            RenderSection(_systemNames, SystemChipsPanel, SystemEmptyText, SystemCountText);
+        }
+
+        private static void RenderSection(List<string> names, WrapPanel panel, TextBlock emptyText, TextBlock countText)
+        {
+            int count = ChipHelper.Populate(panel, names);
+            countText.Text = count.ToString();
+            panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            emptyText.Visibility = count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (count == 0) emptyText.Text = "暂无";
         }
 
         private static void ParseReport(string raw, out List<string> displayNames, out List<string> systemNames)
@@ -90,12 +105,13 @@ namespace KeepAwake.Viewer
                 {
                     if (IsDisplayHeader(header)) section = "display";
                     else if (IsSystemHeader(header)) section = "system";
-                    else section = "other"; // AWAYMODE / 执行 / PERFBOOST 等其它段落，忽略
+                    else section = "other";
                     continue;
                 }
 
                 if (section == null || section == "other") continue;
                 if (IsIgnoredLine(line)) continue;
+                if (!line.StartsWith("[", StringComparison.Ordinal)) continue;
 
                 string name = ExtractProgramName(line);
                 if (string.IsNullOrEmpty(name)) continue;
@@ -129,30 +145,73 @@ namespace KeepAwake.Viewer
         private static string ExtractProgramName(string line)
         {
             string text = line.Trim();
-            if (text.Contains("[PROCESS]") || text.Contains("[进程]"))
+            if (!text.StartsWith("[", StringComparison.Ordinal)) return string.Empty;
+
+            int closeBracket = text.IndexOf(']');
+            if (closeBracket < 1) return string.Empty;
+
+            string tag = text.Substring(1, closeBracket - 1).Trim().ToUpperInvariant();
+            string body = text.Substring(closeBracket + 1).Trim().Trim('"', ' ');
+            if (body.Length == 0) return string.Empty;
+
+            if (tag == "PROCESS" || tag == "进程")
             {
-                int bracket = text.IndexOf(']');
-                if (bracket >= 0) text = text.Substring(bracket + 1).Trim();
+                return LastPathSegment(body);
             }
 
-            text = text.Trim('"', ' ');
-            int slash = text.LastIndexOf('\\');
-            int slash2 = text.LastIndexOf('/');
-            if (slash2 > slash) slash = slash2;
-            if (slash >= 0) text = text.Substring(slash + 1).Trim();
-            return text;
+            if (tag == "DRIVER" || tag == "驱动程序")
+            {
+                int parenIndex = body.IndexOf('(');
+                if (parenIndex > 0)
+                {
+                    body = body.Substring(0, parenIndex).Trim();
+                }
+                if (body.Contains("\\"))
+                {
+                    body = LastPathSegment(body);
+                }
+                return body;
+            }
+
+            if (tag == "SERVICE" || tag == "服务")
+            {
+                if (body.EndsWith(")", StringComparison.Ordinal))
+                {
+                    int openParen = body.LastIndexOf('(');
+                    if (openParen > 0)
+                    {
+                        string inner = body.Substring(openParen + 1, body.Length - openParen - 2).Trim();
+                        if (inner.Length > 0 && !inner.Contains("\\"))
+                        {
+                            return inner;
+                        }
+                    }
+                }
+                return LastPathSegment(body);
+            }
+
+            if (body.EndsWith(")", StringComparison.Ordinal))
+            {
+                int openParen = body.LastIndexOf('(');
+                if (openParen > 0)
+                {
+                    string inner = body.Substring(openParen + 1, body.Length - openParen - 2);
+                    if (inner.Contains("\\") || inner.Contains("&"))
+                    {
+                        body = body.Substring(0, openParen).Trim();
+                    }
+                }
+            }
+
+            return (body.Contains("\\") || body.Contains("/")) ? LastPathSegment(body) : body;
         }
 
-        private static string FormatNames(List<string> names, string what)
+        private static string LastPathSegment(string path)
         {
-            if (names.Count == 0) return "未检测到正在阻止" + what + "的程序。";
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < names.Count; i++)
-            {
-                if (i > 0) sb.Append('\n');
-                sb.Append("· ").Append(names[i]);
-            }
-            return sb.ToString();
+            int slash = path.LastIndexOf('\\');
+            int slash2 = path.LastIndexOf('/');
+            if (slash2 > slash) slash = slash2;
+            return slash >= 0 ? path.Substring(slash + 1).Trim() : path.Trim();
         }
 
         private static string NormalizeLineEndings(string text)
@@ -166,7 +225,7 @@ namespace KeepAwake.Viewer
         {
             _detailsVisible = !_detailsVisible;
             DetailsBorder.Visibility = _detailsVisible ? Visibility.Visible : Visibility.Collapsed;
-            DetailsButton.Content = _detailsVisible ? "隐藏详细信息" : "显示详细信息";
+            DetailsButtonText.Text = _detailsVisible ? "收起输出" : "原始输出";
         }
 
         private async void Refresh_Click(object sender, RoutedEventArgs e)
@@ -175,12 +234,12 @@ namespace KeepAwake.Viewer
             if (string.IsNullOrEmpty(core))
             {
                 ShowHint(InfoBarSeverity.Error, "未找到主程序",
-                    "请把 ScreenStay.exe 和 ScreenStay.Viewer 放在同一目录后重试。");
+                    "请确认 ScreenStay.exe 与 ScreenStay.Viewer 位于同一目录。");
                 return;
             }
 
             RefreshButton.IsEnabled = false;
-            StatusText.Text = "正在把求管理员权限…";
+            StatusText.Text = "正在请求管理员权限…";
             HintBar.IsOpen = false;
 
             string path = Path.Combine(Path.GetTempPath(), ReportFileName);
@@ -197,11 +256,11 @@ namespace KeepAwake.Viewer
                 ProcessLaunchResult launch = await RunElevatedDumpAsync(core, path);
                 if (!launch.Started)
                 {
-                    StatusText.Text = string.Empty;
+                    StatusText.Text = "需管理员权限 · 点击刷新检测";
                     if (launch.Cancelled)
                     {
                         ShowHint(InfoBarSeverity.Warning, "已取消",
-                            "查看系统电源把求需要管理员权限，把在「用户账户控制」窗口中选择「是」。");
+                            "查看电源请求需要管理员权限，请在「用户账户控制」窗口中选择「是」。");
                     }
                     else
                     {
@@ -224,14 +283,14 @@ namespace KeepAwake.Viewer
                 if (string.IsNullOrEmpty(content))
                 {
                     ApplyFriendlySummary(string.Empty);
-                    ShowHint(InfoBarSeverity.Warning, "没有获取到数据",
-                        "可能程序没有获得管理员权限，或当前系统没有电源把求信息。");
+                    StatusText.Text = "需管理员权限 · 点击刷新检测";
+                    ShowHint(InfoBarSeverity.Warning, "未获取到数据",
+                        "可能未获得管理员权限，或当前无系统电源请求信息。");
                     return;
                 }
 
                 SetReport(content);
                 StatusText.Text = "更新于 " + DateTime.Now.ToString("HH:mm:ss");
-                ShowHint(InfoBarSeverity.Success, "已更新", "已读取当前系统的电源把求。");
             }
             finally
             {
@@ -289,14 +348,19 @@ namespace KeepAwake.Viewer
         {
             try
             {
-                string summary =
-                    "屏幕显示（阻止屏幕关闭）：\r\n" + DisplaySummaryText.Text + "\r\n\r\n" +
-                    "系统睡眠（阻止系统睡眠）：\r\n" + SystemSummaryText.Text + "\r\n\r\n" +
-                    ReportBox.Text;
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("阻止屏幕关闭：" + (_displayNames.Count == 0 ? "无" : string.Join("、", _displayNames)));
+                sb.AppendLine("阻止系统睡眠：" + (_systemNames.Count == 0 ? "无" : string.Join("、", _systemNames)));
+                if (!string.IsNullOrEmpty(ReportBox.Text))
+                {
+                    sb.AppendLine();
+                    sb.AppendLine(ReportBox.Text);
+                }
+
                 DataPackage package = new DataPackage();
-                package.SetText(summary);
+                package.SetText(sb.ToString());
                 Clipboard.SetContent(package);
-                ShowHint(InfoBarSeverity.Success, "已复制", "内容已复制到剪贴板。");
+                ShowHint(InfoBarSeverity.Success, "已复制", "电源请求摘要与原始输出已复制到剪贴板。");
             }
             catch (Exception ex)
             {

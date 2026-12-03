@@ -1,13 +1,13 @@
-ScreenStay —— 智能屏幕常亮小工具（v1.5.3）
+ScreenStay —— 智能屏幕常亮小工具（v1.5.4）
 ==========================================
 
 安装与卸载
 ----------
-· 普通用户：双击 ScreenStay-Setup-1.5.2.exe，按向导安装（默认安装到
+· 普通用户：双击 ScreenStay-Setup-1.5.4.exe，按向导安装（默认安装到
   %LOCALAPPDATA%\Programs\ScreenStay）。
 · 安装后可在「设置 → 应用 → 已安装的应用」或控制面板「程序和功能」中
   直接卸载 ScreenStay；安装目录内也有 Uninstall.exe 可双击卸载。
-· 便携版：解压 ScreenStay-v1.5.3.zip，直接运行 ScreenStay.exe；
+· 便携版：解压 ScreenStay-v1.5.4.zip，直接运行 ScreenStay.exe；
   包内 Uninstall.exe 可用于卸载便携版。
 · 安装包未签名，若 SmartScreen 提示，请选择「更多信息 → 仍要运行」。
 
@@ -19,7 +19,8 @@ ScreenStay —— 智能屏幕常亮小工具（v1.5.3）
 静音播放也算播放，同样保持常亮；播放停止后还会再保持 10 秒，避免切歌/缓冲时闪烁。
 
 此外还支持：
-  · WinUI 3 主界面（常规 / 主题 / 阻止休眠的程序 / 使用说明 / 关于）
+  · 定时亮屏（设定时长或结束时间保持常亮，到点自动交还 Windows 电源管理）
+  · WinUI 3 主界面（常规 / 主题 / 电源请求 / 使用说明 / 关于）
   · 自动切换 Windows 浅色 / 深色主题（自定义时间、日出日落、跟随夜间模式）
   · 查看当前有哪些程序在阻止屏幕休眠（需要管理员权限）
   · 开机自动启动、弹窗提醒开关
@@ -118,7 +119,7 @@ Windows 只允许管理员读取系统电源请求（powercfg /requests），因
    PowerShell Compress-Archive）：
    powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
    从 installer\Uninstall.cs 编译卸载程序；默认输出 dist\Uninstall.exe、
-   dist\ScreenStay-Setup-1.5.3.exe、dist\ScreenStay-v1.5.3.zip。
+   dist\ScreenStay-Setup-1.5.4.exe、dist\ScreenStay-v1.5.4.zip。
    只有第 3 步生成卸载程序与发布包，安装包和便携包都包含 Uninstall.exe；
    便携包在安装器编译成功后才生成。
 

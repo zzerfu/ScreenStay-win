@@ -138,7 +138,54 @@ function Write-Ico {
     $bw.Dispose(); $ms.Dispose()
 }
 
+function Resize-Bitmap {
+    param(
+        [System.Drawing.Image]$Source,
+        [int]$Size
+    )
+    $bmp = [System.Drawing.Bitmap]::new($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    $attrs = [System.Drawing.Imaging.ImageAttributes]::new()
+    $attrs.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+    $destRect = [System.Drawing.Rectangle]::new(0, 0, $Size, $Size)
+    $g.DrawImage($Source, $destRect, 0, 0, $Source.Width, $Source.Height, [System.Drawing.GraphicsUnit]::Pixel, $attrs)
+
+    $attrs.Dispose()
+    $g.Dispose()
+    return $bmp
+}
+
 $sizes = @(16, 20, 24, 32, 40, 48, 64, 128, 256)
+$appIconSource = Join-Path $OutDir 'app-icon.png'
+if (Test-Path -LiteralPath $appIconSource) {
+    $srcImg = [System.Drawing.Image]::FromFile($appIconSource)
+    try {
+        $appEntries = @()
+        foreach ($sz in $sizes) {
+            $bmp = Resize-Bitmap -Source $srcImg -Size $sz
+            $appEntries += @{ Size = $sz; Bytes = (Get-PngBytes -Bitmap $bmp) }
+            if ($sz -eq 256) {
+                $png256Path = Join-Path $OutDir 'app-icon-256.png'
+                $bmp.Save($png256Path, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Generated $png256Path"
+            }
+            $bmp.Dispose()
+        }
+        $appIcoPath = Join-Path $OutDir 'app-icon.ico'
+        Write-Ico -Path $appIcoPath -Entries $appEntries
+        Write-Host ("Generated {0} ({1:N1} KB)" -f $appIcoPath, ((Get-Item $appIcoPath).Length / 1KB))
+    }
+    finally {
+        $srcImg.Dispose()
+    }
+}
+
 $states = @(
     @{ Name = 'icon-on'; State = 'on' },
     @{ Name = 'icon-monitor'; State = 'monitor' },

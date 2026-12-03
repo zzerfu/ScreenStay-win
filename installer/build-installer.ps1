@@ -2,7 +2,7 @@
 #   Usage: powershell -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 [CmdletBinding()]
 param(
-    [string]$Version = '1.5.3',
+    [string]$Version = '1.5.4',
     [string]$DistDir
 )
 
@@ -14,7 +14,8 @@ $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path $csc)) { throw 'csc.exe not found.' }
 $fw = Split-Path -Parent $csc
-$icon = Join-Path $root 'assets\icon-monitor.ico'
+$icon = Join-Path $root 'assets\app-icon.ico'
+$appIconPng = Join-Path $root 'assets\app-icon-256.png'
 
 $appExe = Join-Path $root 'ScreenStay.exe'
 $viewerDir = Join-Path $root 'viewer-dist'
@@ -59,6 +60,7 @@ try {
     & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$setup" "/win32icon:$icon" `
         "/win32manifest:$(Join-Path $root 'installer\installer.manifest')" `
         "/resource:$payload,ScreenStay.Installer.payload.zip" `
+        "/resource:$appIconPng,ScreenStay.Installer.app-icon.png" `
         "/resource:$(Join-Path $root 'installer\SetupWindow.xaml'),ScreenStay.Installer.SetupWindow.xaml" `
         /reference:System.Windows.Forms.dll `
         /reference:System.Drawing.dll `

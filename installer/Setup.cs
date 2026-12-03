@@ -21,7 +21,7 @@ namespace ScreenStay.Installer
     internal static class Program
     {
         internal const string AppName = "ScreenStay";
-        internal const string AppVersion = "1.5.3";
+        internal const string AppVersion = "1.5.4";
         internal const string Publisher = "ZzerFu";
         private const string PayloadResourceName = "ScreenStay.Installer.payload.zip";
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -313,7 +313,7 @@ namespace ScreenStay.Installer
             ApplyIcon();
             WireEvents();
             _dirBox.Text = _defaultTarget;
-            _statusText.Text = "点击「安装」开始，或先修改安装目录。";
+            _statusText.Text = string.Empty;
         }
 
         private static Window LoadWindow()
@@ -362,6 +362,20 @@ namespace ScreenStay.Installer
 
         private static ImageSource LoadWindowIcon()
         {
+            try
+            {
+                using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ScreenStay.Installer.app-icon.png"))
+                {
+                    if (stream != null)
+                    {
+                        return BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
             try
             {
                 using (Icon icon = Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName))

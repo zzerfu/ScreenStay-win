@@ -14,10 +14,11 @@ $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path $csc)) { throw 'csc.exe (.NET Framework 4.x) not found.' }
 
+$appIcon = Join-Path $root 'assets\app-icon.ico'
 $iconOn = Join-Path $root 'assets\icon-on.ico'
 $iconIdle = Join-Path $root 'assets\icon-monitor.ico'
 $iconOff = Join-Path $root 'assets\icon-off.ico'
-if (-not (Test-Path $iconOn) -or -not (Test-Path $iconIdle) -or -not (Test-Path $iconOff)) {
+if (-not (Test-Path $appIcon) -or -not (Test-Path $iconOn) -or -not (Test-Path $iconIdle) -or -not (Test-Path $iconOff)) {
     Write-Host 'Generating icons ...'
     & (Join-Path $root 'tools\make-icons.ps1') -OutDir (Join-Path $root 'assets')
 }
@@ -32,7 +33,7 @@ $cscArgs = @(
     '/optimize+'
     '/codepage:65001'
     "/out:$exe"
-    "/win32icon:$iconIdle"
+    "/win32icon:$appIcon"
     "/win32manifest:$(Join-Path $root 'app.manifest')"
     "/resource:$iconOn,KeepAwake.Resources.icon-on.ico"
     "/resource:$iconIdle,KeepAwake.Resources.icon-monitor.ico"

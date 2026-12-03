@@ -1,10 +1,49 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
 namespace KeepAwake.Viewer
 {
+    internal static class ChipHelper
+    {
+        internal static int Populate(WrapPanel panel, IEnumerable<string> names)
+        {
+            panel.Children.Clear();
+            if (names == null) return 0;
+
+            object bgBrush;
+            Application.Current.Resources.TryGetValue("SubtleFillColorSecondaryBrush", out bgBrush);
+            object strokeBrush;
+            Application.Current.Resources.TryGetValue("ControlStrokeColorDefaultBrush", out strokeBrush);
+
+            int count = 0;
+            foreach (string raw in names)
+            {
+                string name = raw == null ? string.Empty : raw.Trim();
+                if (name.Length == 0) continue;
+
+                Border chip = new Border();
+                chip.CornerRadius = new CornerRadius(12);
+                chip.Padding = new Thickness(10, 4, 10, 4);
+                chip.BorderThickness = new Thickness(1);
+                if (bgBrush is Brush) chip.Background = (Brush)bgBrush;
+                if (strokeBrush is Brush) chip.BorderBrush = (Brush)strokeBrush;
+
+                TextBlock label = new TextBlock();
+                label.Text = name;
+                label.FontSize = 12;
+                chip.Child = label;
+
+                panel.Children.Add(chip);
+                count++;
+            }
+            return count;
+        }
+    }
+
     /// <summary>简单的自动换行面板：子元素按可用宽度换行排列。</summary>
     public sealed class WrapPanel : Panel
     {

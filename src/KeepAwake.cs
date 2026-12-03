@@ -16,9 +16,9 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("ScreenStay")]
 [assembly: AssemblyDescription("托盘工具：播放音视频时自动保持屏幕常亮，自动切换日间/夜间主题，可查看阻止休眠的程序")]
 [assembly: AssemblyProduct("ScreenStay")]
-[assembly: AssemblyVersion("1.5.3.0")]
-[assembly: AssemblyFileVersion("1.5.3.0")]
-[assembly: AssemblyInformationalVersion("1.5.3")]
+[assembly: AssemblyVersion("1.5.4.0")]
+[assembly: AssemblyFileVersion("1.5.4.0")]
+[assembly: AssemblyInformationalVersion("1.5.4")]
 [assembly: ComVisible(false)]
 
 namespace KeepAwake
@@ -944,6 +944,65 @@ namespace KeepAwake
             }
         }
 
+        internal static DateTime? LoadTimedAwakeUntilUtc()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(Program.SettingsKeyPath, false))
+                {
+                    if (key == null) return null;
+                    string text = key.GetValue("TimedAwakeUntilUtc") as string;
+                    if (string.IsNullOrEmpty(text)) return null;
+                    DateTime parsed;
+                    if (DateTime.TryParseExact(text.Trim(), "yyyy-MM-ddTHH:mm:ssZ",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                        out parsed))
+                    {
+                        return parsed;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        internal static void SaveTimedAwakeUntilUtc(DateTime utc)
+        {
+            try
+            {
+                DateTime normalized = utc.Kind == DateTimeKind.Utc ? utc : utc.ToUniversalTime();
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(Program.SettingsKeyPath))
+                {
+                    if (key != null)
+                    {
+                        key.SetValue("TimedAwakeUntilUtc",
+                            normalized.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                            RegistryValueKind.String);
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        internal static void ClearTimedAwake()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(Program.SettingsKeyPath, true))
+                {
+                    if (key != null) key.DeleteValue("TimedAwakeUntilUtc", false);
+                }
+            }
+            catch
+            {
+            }
+        }
+
         internal static bool LoadNotifications()
         {
             try
@@ -1395,6 +1454,9 @@ namespace KeepAwake
         private readonly ContextMenuStrip _menu;
         private readonly ToolStripMenuItem _statusItem;
         private readonly ToolStripMenuItem _modeItem;
+        private readonly ToolStripMenuItem _timedMenuItem;
+        private readonly ToolStripSeparator _timedCancelSep;
+        private readonly ToolStripMenuItem _timedCancelItem;
         private readonly Timer _monitorTimer;
         private readonly Timer _clickTimer;
         private readonly Icon _iconOn;
@@ -1406,6 +1468,8 @@ namespace KeepAwake
         private bool _keepingAwake;         // 当前是否正持有“阻止熄屏”请求
         private DateTime _lastMediaUtc = DateTime.MinValue;
         private string _playingApps = string.Empty; // 当前播放软件名（以「、」分隔，供主界面显示）
+        private DateTime? _timedUntilUtc;
+        private bool _wasTimedAwake;
 
         private bool _autoTheme;            // 是否开启了自动切换日间/夜间主题
         private DateTime _lastThemeCheckUtc = DateTime.MinValue;
@@ -1424,13 +1488,27 @@ namespace KeepAwake
             _iconIdle = idle != null ? idle : _iconOn;
             _iconOff = off != null ? off : SystemIcons.Application;
 
-            _statusItem = new ToolStripMenuItem("自动防息屏未开启");
+            _statusItem = new ToolStripMenuItem("防息屏已关闭");
             _statusItem.Enabled = false;
 
-            _modeItem = new ToolStripMenuItem("自动防息屏（播放音视频时保持常亮）");
+            _modeItem = new ToolStripMenuItem("自动防息屏");
             _modeItem.Click += OnModeItemClick;
 
-            ToolStripMenuItem openMainItem = new ToolStripMenuItem("打开主页面");
+            _timedMenuItem = new ToolStripMenuItem("定时亮屏");
+            AddTimedPresetItem("15 分钟", 15);
+            AddTimedPresetItem("30 分钟", 30);
+            AddTimedPresetItem("1 小时", 60);
+            AddTimedPresetItem("2 小时", 120);
+            _timedCancelSep = new ToolStripSeparator();
+            _timedCancelSep.Visible = false;
+            _timedCancelItem = new ToolStripMenuItem("停止定时");
+            _timedCancelItem.Padding = new Padding(8, 4, 8, 4);
+            _timedCancelItem.Visible = false;
+            _timedCancelItem.Click += OnCancelTimedClick;
+            _timedMenuItem.DropDownItems.Add(_timedCancelSep);
+            _timedMenuItem.DropDownItems.Add(_timedCancelItem);
+
+            ToolStripMenuItem openMainItem = new ToolStripMenuItem("打开主界面");
             openMainItem.Click += OnOpenMainClick;
 
             ToolStripMenuItem exitItem = new ToolStripMenuItem("退出");
@@ -1446,6 +1524,7 @@ namespace KeepAwake
             _menu.Items.Add(_statusItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_modeItem);
+            _menu.Items.Add(_timedMenuItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(openMainItem);
             _menu.Items.Add(exitItem);
@@ -1456,6 +1535,16 @@ namespace KeepAwake
                     _menu.Items[i].Padding = new Padding(8, 4, 8, 4);
                 }
             }
+
+            ToolStripDropDownMenu timedDropDown = _timedMenuItem.DropDown as ToolStripDropDownMenu;
+            if (timedDropDown != null)
+            {
+                timedDropDown.ShowImageMargin = false;
+                timedDropDown.ShowCheckMargin = false;
+            }
+            _timedMenuItem.DropDown.Font = _menu.Font;
+            _timedMenuItem.DropDown.Padding = new Padding(4, 6, 4, 6);
+            _timedMenuItem.DropDown.Opened += OnSubMenuOpened;
 
             _monitorTimer = new Timer();
             _monitorTimer.Interval = 3000;
@@ -1474,6 +1563,12 @@ namespace KeepAwake
 
             _enabled = Settings.LoadAwake();
             _autoTheme = Settings.LoadAutoTheme();
+            _timedUntilUtc = Settings.LoadTimedAwakeUntilUtc();
+            if (_timedUntilUtc.HasValue && _timedUntilUtc.Value <= DateTime.UtcNow)
+            {
+                Settings.ClearTimedAwake();
+                _timedUntilUtc = null;
+            }
             Settings.SaveCorePath(Application.ExecutablePath);
             _notifyIcon.Visible = true;
 
@@ -1486,13 +1581,13 @@ namespace KeepAwake
                 if (_enabled)
                 {
                     ShowBalloon("ScreenStay 已启动",
-                        "自动防息屏已开启：检测到音乐/视频播放时自动保持屏幕常亮；单击托盘图标打开主界面，双击快速开关。",
+                        "播放音视频时自动保持屏幕常亮。",
                         ToolTipIcon.Info);
                 }
                 else
                 {
                     ShowBalloon("ScreenStay 已在托盘运行",
-                        "单击托盘图标打开主界面，或右键选择「自动防息屏」开启。",
+                        "单击图标打开主界面，双击快速开关。",
                         ToolTipIcon.Info);
                 }
             }
@@ -1528,6 +1623,69 @@ namespace KeepAwake
         /// <summary>每隔几秒检查一次媒体播放状态，并同步电源请求与界面状态。</summary>
         private void Evaluate()
         {
+            DateTime utcNow = DateTime.UtcNow;
+            bool timedActive = false;
+            bool timedExpired = false;
+
+            if (_timedUntilUtc.HasValue)
+            {
+                if (utcNow < _timedUntilUtc.Value)
+                {
+                    timedActive = true;
+                }
+                else
+                {
+                    timedExpired = true;
+                    _timedUntilUtc = null;
+                    Settings.ClearTimedAwake();
+                }
+            }
+
+            if (timedActive)
+            {
+                _wasTimedAwake = true;
+                if (!_keepingAwake)
+                {
+                    if (Native.KeepAwake())
+                    {
+                        _keepingAwake = true;
+                        Native.TurnOnDisplay();
+                    }
+                }
+                else
+                {
+                    Native.KeepAwake();
+                }
+
+                if (_enabled)
+                {
+                    bool mediaNow = false;
+                    try { mediaNow = MediaDetector.IsMediaPlaying(); }
+                    catch { mediaNow = false; }
+                    if (mediaNow) _lastMediaUtc = utcNow;
+                    _playing = mediaNow;
+                    if (mediaNow)
+                    {
+                        List<string> names = MediaDetector.GetPlayingProcessNames();
+                        _playingApps = names != null && names.Count > 0
+                            ? string.Join("、", names.ToArray())
+                            : string.Empty;
+                    }
+                    else
+                    {
+                        _playingApps = string.Empty;
+                    }
+                }
+                else
+                {
+                    _playing = false;
+                    _playingApps = string.Empty;
+                }
+
+                UpdateUi();
+                return;
+            }
+
             if (!_enabled)
             {
                 if (_keepingAwake)
@@ -1538,6 +1696,15 @@ namespace KeepAwake
                 _playing = false;
                 _playingApps = string.Empty;
                 UpdateUi();
+                if (_wasTimedAwake && timedExpired)
+                {
+                    _wasTimedAwake = false;
+                    ShowBalloon("定时亮屏已结束", "已交还 Windows 电源管理。", ToolTipIcon.Info);
+                }
+                else
+                {
+                    _wasTimedAwake = false;
+                }
                 return;
             }
 
@@ -1592,36 +1759,68 @@ namespace KeepAwake
             }
 
             UpdateUi();
+
+            if (_wasTimedAwake && timedExpired)
+            {
+                _wasTimedAwake = false;
+                if (hold)
+                {
+                    ShowBalloon("定时亮屏已结束", "检测到音视频播放，继续由自动防息屏保持常亮。", ToolTipIcon.Info);
+                }
+                else
+                {
+                    ShowBalloon("定时亮屏已结束", "已交还 Windows 电源管理。", ToolTipIcon.Info);
+                }
+            }
+            else
+            {
+                _wasTimedAwake = false;
+            }
         }
 
         private void UpdateUi()
         {
+            bool timedActive = _timedUntilUtc.HasValue && DateTime.UtcNow < _timedUntilUtc.Value;
             _modeItem.Checked = _enabled;
+            _timedMenuItem.Checked = timedActive;
+            _timedCancelSep.Visible = timedActive;
+            _timedCancelItem.Visible = timedActive;
 
             string status;
-            if (!_enabled)
+            if (timedActive)
             {
-                status = "自动防息屏未开启";
+                DateTime localEnd = _timedUntilUtc.Value.ToLocalTime();
+                string endLabel = localEnd.Date > DateTime.Now.Date
+                    ? "次日 " + localEnd.ToString("HH:mm")
+                    : localEnd.ToString("HH:mm");
+                status = "定时亮屏中 · 至 " + endLabel;
+                _notifyIcon.Icon = _iconOn;      // 红色显示器
+            }
+            else if (!_enabled)
+            {
+                status = "防息屏已关闭";
                 _notifyIcon.Icon = _iconOff;
             }
             else if (_playing)
             {
-                status = "已开启，检测到播放";
+                status = "保持常亮中";
                 _notifyIcon.Icon = _iconOn;      // 红色显示器
             }
             else if (_keepingAwake)
             {
-                status = "已开启，播放暂停缓冲中";
+                status = "播放暂停 · 缓冲中";
                 _notifyIcon.Icon = _iconIdle;    // 绿色显示器
             }
             else
             {
-                status = "已开启，无音视频播放";
+                status = "监测中 · 暂无播放";
                 _notifyIcon.Icon = _iconIdle;    // 绿色显示器
             }
 
             _statusItem.Text = status;
-            _notifyIcon.Text = "ScreenStay：" + status;
+            string tip = "ScreenStay：" + status;
+            if (tip.Length > 63) tip = tip.Substring(0, 63);
+            _notifyIcon.Text = tip;
             Settings.SaveStatus(status);
             Settings.SavePlayingApps(_enabled ? _playingApps : string.Empty);
         }
@@ -1647,14 +1846,14 @@ namespace KeepAwake
 
             if (_enabled)
             {
-                ShowBalloon("已开启智能保持常亮",
-                    "检测到音乐/视频播放时会自动保持屏幕常亮；没有播放时不会干扰 Windows 电源管理。",
+                ShowBalloon("已开启自动防息屏",
+                    "播放音视频时将保持屏幕常亮。",
                     ToolTipIcon.Info);
             }
             else
             {
-                ShowBalloon("已关闭智能保持常亮",
-                    "已恢复 Windows 默认的熄屏与睡眠设置。", ToolTipIcon.Info);
+                ShowBalloon("已关闭自动防息屏",
+                    "已恢复系统默认电源管理。", ToolTipIcon.Info);
             }
         }
 
@@ -1678,16 +1877,61 @@ namespace KeepAwake
             OnModeItemClick(null, EventArgs.Empty);
         }
 
+        private void AddTimedPresetItem(string label, int minutes)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(label);
+            item.Padding = new Padding(8, 4, 8, 4);
+            item.Click += delegate { StartTimedAwake(minutes); };
+            _timedMenuItem.DropDownItems.Add(item);
+        }
+
+        private void StartTimedAwake(int minutes)
+        {
+            DateTime untilUtc = DateTime.UtcNow.AddMinutes(minutes);
+            _timedUntilUtc = untilUtc;
+            _wasTimedAwake = true;
+            Settings.SaveTimedAwakeUntilUtc(untilUtc);
+            Evaluate();
+            ShowBalloon("已开启定时亮屏",
+                "将在 " + untilUtc.ToLocalTime().ToString("HH:mm") + " 交还 Windows 电源管理。",
+                ToolTipIcon.Info);
+        }
+
+        private void OnCancelTimedClick(object sender, EventArgs e)
+        {
+            CancelTimedAwake();
+        }
+
+        private void CancelTimedAwake()
+        {
+            _timedUntilUtc = null;
+            _wasTimedAwake = false;
+            Settings.ClearTimedAwake();
+            Evaluate();
+            ShowBalloon("已停止定时亮屏", "已恢复常规电源策略。", ToolTipIcon.Info);
+        }
+
         private void OnMenuOpened(object sender, EventArgs e)
         {
             ModernMenuRenderer renderer = _menu.Renderer as ModernMenuRenderer;
             if (renderer != null) renderer.SetColors(ModernMenuRenderer.GetColors());
+            ApplyRoundedRegion(_menu);
+        }
+
+        private void OnSubMenuOpened(object sender, EventArgs e)
+        {
+            ToolStripDropDown dropDown = sender as ToolStripDropDown;
+            if (dropDown != null) ApplyRoundedRegion(dropDown);
+        }
+
+        private static void ApplyRoundedRegion(ToolStripDropDown dropDown)
+        {
             try
             {
                 using (GraphicsPath path = ModernMenuRenderer.RoundedRect(
-                    new Rectangle(0, 0, _menu.Width, _menu.Height), 8))
+                    new Rectangle(0, 0, dropDown.Width, dropDown.Height), 8))
                 {
-                    _menu.Region = new Region(path);
+                    dropDown.Region = new Region(path);
                 }
             }
             catch
@@ -1718,6 +1962,12 @@ namespace KeepAwake
             {
                 _enabled = awake;
                 _lastMediaUtc = DateTime.MinValue;
+            }
+            DateTime? storedTimed = Settings.LoadTimedAwakeUntilUtc();
+            if (storedTimed != _timedUntilUtc)
+            {
+                _timedUntilUtc = storedTimed;
+                if (!_timedUntilUtc.HasValue) _wasTimedAwake = false;
             }
             Evaluate();
             MaybeApplyTheme();
@@ -1838,7 +2088,7 @@ namespace KeepAwake
         {
             string nl = "\r\n";
             StringBuilder sb = new StringBuilder();
-            sb.Append("ScreenStay 1.5.3 —— Windows 托盘「智能保持屏幕常亮」工具").Append(nl).Append(nl);
+            sb.Append("ScreenStay 1.5.4 —— Windows 托盘「智能保持屏幕常亮」工具").Append(nl).Append(nl);
             sb.Append("工作原理：").Append(nl);
             sb.Append("  开启后每 3 秒检测系统是否有音频正在播放（音乐 / 视频等）；").Append(nl);
             sb.Append("  检测到播放时，阻止屏幕关闭与系统空闲睡眠；").Append(nl);
@@ -1846,7 +2096,7 @@ namespace KeepAwake
             sb.Append("主界面（WinUI 3）：").Append(nl);
             sb.Append("  单击托盘图标，或右键托盘图标 →「打开主页面」").Append(nl);
             sb.Append("  双击托盘图标：快速开关自动防息屏").Append(nl);
-            sb.Append("  · 常规：自动防息屏开关、开机自动启动、弹窗提醒、查看阻止休眠的程序").Append(nl);
+            sb.Append("  · 常规：自动防息屏开关、定时亮屏、开机自动启动、弹窗提醒、查看电源请求").Append(nl);
             sb.Append("  · 主题：4 种日间 / 夜间自动切换方式").Append(nl);
             sb.Append("  · 阻止休眠的程序：查看 Windows 电源请求（需要管理员权限）").Append(nl);
             sb.Append("  · 使用说明 / 关于：帮助与版本信息").Append(nl).Append(nl);
@@ -1993,6 +2243,12 @@ namespace KeepAwake
             }
         }
 
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = _colors.SecondaryText;
+            base.OnRenderArrow(e);
+        }
+
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
         {
             Rectangle r = e.ImageRectangle;
@@ -2050,6 +2306,17 @@ namespace KeepAwake
             Settings.SaveAwake(beforeAwake);
             Check(lines, ref failures, readTrue && !readFalse, "设置项读写（HKCU\\Software\\ScreenStay）");
             lines.Add("        原始设置已恢复: Awake=" + beforeAwake);
+
+            // 定时亮屏设置项
+            DateTime? beforeTimed = Settings.LoadTimedAwakeUntilUtc();
+            DateTime sampleUtc = new DateTime(2026, 12, 31, 23, 45, 0, DateTimeKind.Utc);
+            Settings.SaveTimedAwakeUntilUtc(sampleUtc);
+            DateTime? readTimed = Settings.LoadTimedAwakeUntilUtc();
+            Settings.ClearTimedAwake();
+            DateTime? clearedTimed = Settings.LoadTimedAwakeUntilUtc();
+            if (beforeTimed.HasValue) Settings.SaveTimedAwakeUntilUtc(beforeTimed.Value);
+            bool timedOk = readTimed.HasValue && readTimed.Value == sampleUtc && !clearedTimed.HasValue;
+            Check(lines, ref failures, timedOk, "定时亮屏设置读写（TimedAwakeUntilUtc）");
 
             // 通知开关
             bool beforeNotify = Settings.LoadNotifications();
